@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Soulshit Interpreter V1.4</title>
+<style>
+    body {
+        background-color: #121212;
+        color: #e0e0e0;
+        font-family: Consolas, monospace;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        height: 100vh;
+    }
+    #container {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        padding: 10px;
+    }
+    textarea {
+        background-color: #1e1e1e;
+        border: 1px solid #333;
+        color: #e0e0e0;
+        font-family: Consolas, monospace;
+        font-size: 12pt;
+        padding: 10px;
+        width: 100%;
+        resize: none;
+    }
+    #editor { flex: 2; margin-bottom: 5px; }
+    #output { flex: 1; margin-top: 5px; }
+    button {
+        background-color: #2a2a2a;
+        border: 1px solid #444;
+        color: #e0e0e0;
+        padding: 6px 12px;
+        margin-top: 5px;
+        cursor: pointer;
+    }
+    button:hover { background-color: #3a3a3a; }
+    label { margin-left: 10px; }
+</style>
+</head>
+<body>
+
+<div id="container">
+    <textarea id="editor" placeholder="Write Soulshit code here..."></textarea>
+    <div style="display: flex; align-items: center; margin-top: 5px;">
+        <button id="runBtn">Run</button>
+        <label><input type="checkbox" id="debugCheck"> Show Cell Steps</label>
+    </div>
+    <textarea id="output" readonly placeholder="Output..."></textarea>
+</div>
+
+<script>
+function compileAndRunSoulshit(script, inputFunc, debug=false) {
+    let memory = [0];
+    let pointer = 0;
+    let plus_multiplier = 0;
+    let minus_multiplier = 0;
+    let output = "";
+    let steps = [];
+
+    let code = script.replace(/\s+/g, '');
+    let i = 0;
+
+    while (i < code.length) {
+        let c = code[i];
+
+        if (c === "*") {
+            let match = code.slice(i).match(/\*(\d+)/);
+            if (match) {
+                plus_multiplier = parseInt(match[1]);
+                if (debug) steps.push(`Set + multiplier = ${plus_multiplier}`);
+                i += match[0].length;
+                continue;
+            }
+        } else if (c === "/") {
+            let match = code.slice(i).match(/\/(\d+)/);
+            if (match) {
+                minus_multiplier = parseInt(match[1]);
+                if (debug) steps.push(`Set - multiplier = ${minus_multiplier}`);
+                i += match[0].length;
+                continue;
+            }
+        } else if (c === "+") {
+            memory[pointer] += plus_multiplier;
+            if (debug) steps.push(`+ applied: cell[${pointer}] = ${memory[pointer]}`);
+        } else if (c === "-") {
+            memory[pointer] -= minus_multiplier;
+            if (debug) steps.push(`- applied: cell[${pointer}] = ${memory[pointer]}`);
+        } else if (c === ".") {
+            let charOut = String.fromCharCode(memory[pointer] % 256);
+            output += charOut;
+            if (debug) steps.push(`. Output '${charOut}' from cell[${pointer}]`);
+            pointer += 1;
+            if (pointer >= memory.length) memory.push(0);
+        } else if (c === ",") {
+            let charOut = String.fromCharCode(memory[pointer] % 256);
+            output += charOut;
+            if (debug) steps.push(`, Output '${charOut}' from cell[${pointer}]`);
+        } else if (c === "(") {
+            pointer = Math.max(0, pointer - 1);
+            if (debug) steps.push(`( Move pointer left -> ${pointer}`);
+        } else if (c === "?") {
+            let char = inputFunc();
+            if (char) {
+                memory[pointer] = char.charCodeAt(0);
+                if (debug) steps.push(`? Input '${char}' stored in cell[${pointer}]`);
+            }
+        }
+
+        i += 1;
+    }
+
+    if (debug) return steps.join("\n");
+    return output;
+}
+
+document.getElementById('runBtn').addEventListener('click', () => {
+    let code = document.getElementById('editor').value;
+    if (!code.trim()) {
+        alert("No Soulshit code to run.");
+        return;
+    }
+
+    let debug = document.getElementById('debugCheck').checked;
+    try {
+        let result = compileAndRunSoulshit(code, () => {
+            let char = prompt("Enter ONE character:");
+            return char ? char[0] : "";
+        }, debug);
+        document.getElementById('output').value = result;
+    } catch(e) {
+        alert("Runtime Error: " + e);
+    }
+});
+</script>
+
+</body>
+</html>
